@@ -3,14 +3,6 @@
 # is meerpic's; what it stores is meerato's: a database and a folder of files.
 FROM python:3.15-slim
 
-ARG MEERPAD_VERSION=0.0.0
-
-LABEL org.opencontainers.image.title="meerpad-server" \
-      org.opencontainers.image.description="meerpad: notes, docs and wikis that are yours. Offline first, open source." \
-      org.opencontainers.image.source="https://github.com/ribalba/meerpad" \
-      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.version="${MEERPAD_VERSION}"
-
 # Uploads and Notion imports live under /data, which compose mounts a named
 # volume over. The database is Postgres and holds everything else, so /data
 # plus the database volume is the whole install.
@@ -23,7 +15,18 @@ WORKDIR /app
 
 # Dependencies first, so a source edit does not re-resolve the world.
 COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+# The cache mount keeps downloaded packages between builds and out of the image.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
+
+# Below the dependency steps, because a new version number invalidates every
+# RUN that follows its ARG.
+ARG MEERPAD_VERSION=0.0.0
+LABEL org.opencontainers.image.title="meerpad-server" \
+      org.opencontainers.image.description="meerpad: notes, docs and wikis that are yours. Offline first, open source." \
+      org.opencontainers.image.source="https://github.com/ribalba/meerpad" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.version="${MEERPAD_VERSION}"
 
 COPY app /app/app
 COPY VERSION /app/VERSION
